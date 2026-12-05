@@ -183,6 +183,8 @@ continue to use the environment flags and validate PostgreSQL deployment setting
 | `workspaces` | `workspace1-<random>,workspace2-<random>` | Comma-separated list of workspace namespaces to create and test against. |
 | `upgrade_test_workspace` | `mlflow-upgrade-test-workspace` | Static workspace namespace for upgrade pytest phases and their RBAC setup. |
 | `TRACE_PREPOPULATION_IMAGE` | _(unset)_ | Image containing `mlflow db prepopulate-trace-analytics`; may be newer than the live server. With a self-deployed PostgreSQL/MLflow suite, enables the `trace_analytics_prepopulation` phase. See the [testing guide](../../docs/rhoai-mlflow-testing.md#trace-analytics-prepopulation-validation). |
+| `TRACE_PREPOPULATION_SOURCE_REVISION` | _(unset)_ | Required expected Alembic head of the selected source fixture when running the prepopulation phase. Must match the actual database before the test submits any Job. |
+| `TRACE_PREPOPULATION_SOURCE_IMAGE` | _(unset)_ | If set, the expected image reference in the live MLflow Deployment. Select separately from the target Job image. |
 | `ARTIFACT_BACKENDS` | `file,s3` | Comma-separated artifact backends to run in sequence (`file`, `s3`, `externals3`). Upgrade pytest phases require exactly one value. |
 | `TEST_RESULTS_DIR` | `/mlflow/results` | Directory for JUnit XML output. Pytest writes `xunit_report_<storage>.xml` here; pre-pytest harness aborts write the same file so Jenkins still sees a failed `mlflow-e2e` testcase. Diagnostics are kept under `debug/<storage>/` (or `debug/bootstrap/` before a backend is selected); `failure-snapshot.txt` is also copied into that JUnit error body. |
 | `DEPLOY_PY` | `<repo>/.github/actions/deploy/deploy.py` | Path to the deploy helper script. |
@@ -243,6 +245,19 @@ Set one or both metadata stores to `postgres`, then configure `DB_HOST`, `DB_POR
 ```bash
 BACKEND_STORE=postgres REGISTRY_STORE=postgres DB_HOST=... DB_PASSWORD=... bash images/test-run.sh
 ```
+
+### Trace rollup smoke
+
+The live `TestTraceRollups` smoke runs on S3-compatible suites that deploy both
+MLflow and PostgreSQL through the harness. The deployer sets the rollup CronJob
+schedule to `0 0 29 2 *` in `Etc/UTC` for these runs. The smoke test seeds five
+traces across two complete historical UTC days, creates a one-off Job from the
+CronJob template, then adds two traces on the earlier day and runs a second Job.
+It checks the SQL summaries for each day, confirms that the public metrics API
+reads both days, and verifies that the
+source traces remain readable. It deletes the test Jobs and rollup rows during
+teardown. Suites using reused deployments or infrastructure, external PostgreSQL
+hosts, or SQLite skip this test.
 
 ## Architecture notes
 
