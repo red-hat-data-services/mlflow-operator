@@ -778,11 +778,14 @@ Ginkgo e2e covers trace archival CEL validation and operator resource lifecycle/
 
 Garbage collection has the same two-layer coverage. Ginkgo verifies that `spec.garbageCollection` creates and removes `mlflow-gc`, its ServiceAccount, and GC RBAC without allowing the CronJob to fire. On PostgreSQL + S3-compatible harness rows, `mlflow-tests` soft-deletes an experiment with a run artifact, runs a one-off Job from the `mlflow-gc` template, and verifies permanent removal of the run, experiment, and backing object. The test also runs in the dedicated split artifact-server S3 matrix to cover artifact-server locations.
 
-Trace analytics prepopulation has opt-in live coverage through the
-`trace_analytics_prepopulation` pytest phase and
-[dedicated CI workflow](.github/workflows/trace-analytics-prepopulation.yml).
+Trace analytics prepopulation has opt-in live coverage against the RHOAI 3.5
+operand through the `trace_analytics_prepopulation` pytest phase and
+[Kind workflow](.github/workflows/trace-analytics-prepopulation.yml), on demand
+and optionally weekly against a known-good image pair.
 They cover backfill, rerun idempotency, and the final database upgrade against
 a CI predecessor fixture; see the testing guide for setup and coverage limits.
+
+`TestTraceRollups` runs on S3-compatible suites where the harness deploys MLflow and PostgreSQL. It creates two one-off Jobs from the operator's rollup CronJob template with a non-firing CI schedule. It checks that both Jobs materialize historical trace summaries, that the public metrics API reads those summaries, and that the source traces remain readable. Ginkgo e2e covers the CronJob's resource lifecycle separately.
 
 For a repo-level map of Red Hat OpenShift AI MLflow fork validation, including
 Jenkins shift-left smoke and upgrade coverage, see the

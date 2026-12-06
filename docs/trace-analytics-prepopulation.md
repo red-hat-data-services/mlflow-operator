@@ -30,16 +30,16 @@ Run it when all of the following are true:
 - You are preparing an upgrade to an MLflow release that contains the trace
   analytics migration.
 
-The current command requires exactly Alembic revision `b7e2c1a4d9f3`, the
-`down_revision` of trace analytics migration `75868b020152`. Upstream MLflow
-3.16.0 has that schema head and is used as the CI predecessor fixture; this
-does not establish that a supported RHOAI source release uses that revision.
-Before production use, confirm the installed release's database revision
-and the availability of a target image containing the command. Do not
-deploy the CI image or manually stamp an older database to make it eligible.
+The target image must accept the actual source database head before trace
+analytics migration `75868b020152`. Do not use a fixture image or manually
+stamp a database to make it eligible. Use the standard upgrade if the
+source-to-target hop has not been validated with the Job.
 
 Do **not** run it:
 
+- If the database already ran `75868b020152`, including an ordinary 3.6 patch
+  upgrade after it ran on the original 3.6 upgrade. Disabling rollup scheduling
+  does not defer the migration.
 - Concurrently with `mlflow db upgrade` or an operator-managed migration Job,
   which scales MLflow to zero. Migration Jobs are labeled
   `mlflow.opendatahub.io/migration-job=true`.
@@ -248,9 +248,8 @@ before proceeding.
   limits fit the node.
 - **Job pod is stuck in `ImagePullBackOff`**: the image reference is not
   pullable from this cluster. The sample's default is the OpenDataHub
-  channel image; on OpenShift AI use the live Deployment's
-  `registry.redhat.io/rhoai/odh-mlflow-rhel9` image and copy the live
-  Deployment's `imagePullSecrets` into the Job pod spec.
+   channel image; verify the exact target bundle's operand digest and configure
+   credentials for its registry in the Job pod spec.
 
 ## Test coverage
 
