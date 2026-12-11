@@ -105,3 +105,75 @@ func TestRenderChartStartupProbe(t *testing.T) {
 		})
 	}
 }
+
+func TestRenderChartTrackingProbeTimeouts(t *testing.T) {
+	for _, tc := range []struct {
+		name          string
+		liveness      *mlflowv1.LivenessProbeSpec
+		readiness     *mlflowv1.ReadinessProbeSpec
+		wantLiveness  int32
+		wantReadiness int32
+	}{
+		{name: "omitted", wantLiveness: 1, wantReadiness: 1},
+		{
+			name: "empty", liveness: &mlflowv1.LivenessProbeSpec{}, readiness: &mlflowv1.ReadinessProbeSpec{},
+			wantLiveness: 1, wantReadiness: 1,
+		},
+		{
+			name: "liveness override", liveness: &mlflowv1.LivenessProbeSpec{TimeoutSeconds: ptr(int32(15))},
+			wantLiveness: 15, wantReadiness: 1,
+		},
+		{
+			name: "readiness override", readiness: &mlflowv1.ReadinessProbeSpec{TimeoutSeconds: ptr(int32(5))},
+			wantLiveness: 1, wantReadiness: 5,
+		},
+		{
+			name:         "both overrides",
+			liveness:     &mlflowv1.LivenessProbeSpec{TimeoutSeconds: ptr(int32(15))},
+			readiness:    &mlflowv1.ReadinessProbeSpec{TimeoutSeconds: ptr(int32(5))},
+			wantLiveness: 15, wantReadiness: 5,
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			instance := &mlflowv1.MLflow{
+				ObjectMeta: metav1.ObjectMeta{Name: ResourceName},
+				Spec: mlflowv1.MLflowSpec{
+					BackendStoreURI:      ptr("postgresql://db.example.com/mlflow"),
+					ArtifactsDestination: ptr("s3://bucket/artifacts"),
+					ArtifactsServer:      &mlflowv1.ArtifactsServerSpec{Enabled: true},
+					LivenessProbe:        tc.liveness,
+					ReadinessProbe:       tc.readiness,
+				},
+			}
+			objects, err := NewHelmRenderer("../../charts/mlflow").RenderChart(
+				instance, "test-ns", RenderOptions{}, &config.OperatorConfig{
+					MLflowImage: "quay.io/opendatahub/mlflow:test",
+					MLflowURL:   "https://gateway.example.com", MLflowURLConfigured: true,
+				},
+			)
+			if err != nil {
+				t.Fatal(err)
+			}
+			for _, target := range []struct {
+				name      string
+				liveness  int32
+				readiness int32
+			}{
+				{name: ResourceName, liveness: tc.wantLiveness, readiness: tc.wantReadiness},
+				{name: ArtifactsResourceName, liveness: 1, readiness: 1},
+			} {
+				deployment, err := renderedDeployment(objects, target.name, "test-ns")
+				if err != nil {
+					t.Fatal(err)
+				}
+				container := deployment.Spec.Template.Spec.Containers[0]
+				if probe := container.LivenessProbe; probe == nil || probe.TimeoutSeconds != target.liveness {
+					t.Errorf("%s liveness probe = %+v, want timeout %d", target.name, probe, target.liveness)
+				}
+				if probe := container.ReadinessProbe; probe == nil || probe.TimeoutSeconds != target.readiness {
+					t.Errorf("%s readiness probe = %+v, want timeout %d", target.name, probe, target.readiness)
+				}
+			}
+		})
+	}
+}
