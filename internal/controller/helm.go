@@ -334,6 +334,14 @@ func (h *HelmRenderer) mlflowToHelmValues(
 		values["startupProbe"] = probeValues
 	}
 
+	if probe := mlflow.Spec.LivenessProbe; probe != nil && probe.TimeoutSeconds != nil {
+		values["livenessProbe"] = map[string]interface{}{"timeoutSeconds": *probe.TimeoutSeconds}
+	}
+
+	if probe := mlflow.Spec.ReadinessProbe; probe != nil && probe.TimeoutSeconds != nil {
+		values["readinessProbe"] = map[string]interface{}{"timeoutSeconds": *probe.TimeoutSeconds}
+	}
+
 	if mlflow.Spec.Resources != nil {
 		resourcesMap, err := runtime.DefaultUnstructuredConverter.ToUnstructured(mlflow.Spec.Resources)
 		if err != nil {
