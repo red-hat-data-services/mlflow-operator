@@ -2,5 +2,42 @@
   "$schema": "https://docs.renovatebot.com/renovate-schema.json",
   "extends": [
     "github>red-hat-data-services/konflux-central//renovate/default-renovate.json5"
+  ],
+  "customManagers": [
+    {
+      "description": "Track the trace analytics prepopulation sample's pinned MLflow image on the v3.6 stream. The sample pins a digest without a tag, so the current value is fixed to the v3.6 floating tag: GA z-stream releases move it, EA builds (v3.6.x-ea.N tags) do not.",
+      "customType": "regex",
+      "managerFilePatterns": ["(^|/)config/samples/trace_analytics_prepopulation_job.yaml$"],
+      "matchStrings": [
+        "image: (?<depName>registry\\.redhat\\.io/rhoai/odh-mlflow-rhel9)@(?<currentDigest>sha256:[a-f0-9]{64})"
+      ],
+      "datasourceTemplate": "docker",
+      "currentValueTemplate": "v3.6"
+    }
+  ],
+  "packageRules": [
+    {
+      "description": "Prepopulation sample pin: digest-only PRs on the rhoai-3.6 release branch, never automerged. A newer z-stream digest is not automatically the documented supported upgrade target, and each new image needs a manual check that the wrapper's pinned Alembic revisions still hold.",
+      "matchManagers": ["custom.regex"],
+      "matchPackageNames": ["registry.redhat.io/rhoai/odh-mlflow-rhel9"],
+      "matchBaseBranches": ["rhoai-3.6"],
+      "matchUpdateTypes": ["digest", "pin"],
+      "enabled": true,
+      "automerge": false
+    },
+    {
+      "description": "Do not propose sample pin updates on other base branches: main tracks the next release stream and is updated together with each documented upgrade target.",
+      "matchManagers": ["custom.regex"],
+      "matchPackageNames": ["registry.redhat.io/rhoai/odh-mlflow-rhel9"],
+      "matchBaseBranches": ["main", "rhoai-2.25", "rhoai-3.5"],
+      "enabled": false
+    },
+    {
+      "description": "Only digest refreshes are wanted for the sample pin; never bump the tracked stream tag itself.",
+      "matchManagers": ["custom.regex"],
+      "matchPackageNames": ["registry.redhat.io/rhoai/odh-mlflow-rhel9"],
+      "matchUpdateTypes": ["major", "minor", "patch", "bump"],
+      "enabled": false
+    }
   ]
 }
